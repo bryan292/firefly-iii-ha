@@ -138,7 +138,7 @@ class StartupTests(unittest.TestCase):
 
     def test_ingress_home_links_and_direct_access(self):
         self.start()
-        docker('exec', self.name, 'php', 'artisan',
+        docker('exec', '-u', 'www-data', self.name, 'php', 'artisan',
                'firefly-iii:set-latest-version', '--james-is-cool')
         root = 'http://ha.example:8123/api/hassio_ingress/regression'
         def page(*headers):
@@ -231,11 +231,11 @@ if (isset($_GET['redirect'])) {
         env_mode = docker('exec', self.name, 'stat', '-c', '%a', '/data/firefly/.env').strip()
         self.assertEqual(env_mode, '600')
         # Direct access must not emit X-Frame-Options: ALLOWALL and must sanitize CSP headers.
-        direct_headers = docker('exec', self.name, 'curl', '-sS', '-I',
+        direct_headers = docker('exec', self.name, 'curl', '-fsS', '-D', '-', '-o', '/dev/null',
                                 'http://127.0.0.1:8080/register')
         self.assertNotIn('ALLOWALL', direct_headers)
         self.assertIn('X-Frame-Options: SAMEORIGIN', direct_headers)
-        malicious_headers = docker('exec', self.name, 'curl', '-sS', '-I',
+        malicious_headers = docker('exec', self.name, 'curl', '-fsS', '-D', '-', '-o', '/dev/null',
                                    '-H', 'X-Ingress-Path: /api/hassio_ingress/test',
                                    '-H', "X-Forwarded-Host: evil.example; script-src 'unsafe-inline'",
                                    'http://127.0.0.1:8080/register')

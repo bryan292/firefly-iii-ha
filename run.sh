@@ -611,8 +611,12 @@ if command -v setpriv >/dev/null 2>&1; then
   fi
 else
   if [ -n "$ROUTER_FILE" ]; then
+    # Positional parameters are expanded by the inner /bin/sh, not the outer shell.
+    # shellcheck disable=SC2016
     su -p -s /bin/sh www-data -c 'exec php -S "0.0.0.0:$1" -t "$2/public" "$3"' -- _ "$PORT" "$APP_DIR" "$ROUTER_FILE" >/var/log/php-server.log 2>&1 &
   else
+    # Positional parameters are expanded by the inner /bin/sh, not the outer shell.
+    # shellcheck disable=SC2016
     su -p -s /bin/sh www-data -c 'exec php -S "0.0.0.0:$1" -t "$2/public"' -- _ "$PORT" "$APP_DIR" >/var/log/php-server.log 2>&1 &
   fi
 fi
