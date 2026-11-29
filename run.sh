@@ -589,8 +589,12 @@ else
 fi
 
 # Lock down secrets and transfer ownership before dropping privileges to www-data.
+# Ensure parent directory (e.g. /data, which may be 0700) is traversable by www-data.
+HA_DATA_PARENT="$(dirname "$HA_DATA_DIR")"
+chmod a+x "$HA_DATA_PARENT" 2>/dev/null || :
 touch /var/log/php-server.log
-chown -R www-data:www-data "$HA_DATA_DIR" "$APP_DIR/bootstrap/cache" /var/log/php-server.log
+chown -R www-data:www-data "$HA_DATA_DIR" "$APP_DIR/bootstrap/cache" "$APP_DIR/storage" /var/log/php-server.log
+chmod 750 "$HA_DATA_DIR"
 chmod 600 "$ENV_FILE"
 if [ -f "$APP_ENV_FILE" ] && [ ! -L "$APP_ENV_FILE" ]; then
   chown www-data:www-data "$APP_ENV_FILE"
