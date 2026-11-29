@@ -382,7 +382,7 @@ sync_app_env() {
 set_kv APP_ENV "production"
 set_kv LARAVEL_STORAGE_PATH "$STORAGE_DIR"
 set_kv TZ "$TIMEZONE"
-set_kv TRUSTED_PROXIES "**"
+set_kv TRUSTED_PROXIES "172.30.32.2,127.0.0.1,::1"
 set_kv LOG_CHANNEL "stack"
 set_kv SITE_OWNER "$SITE_OWNER"
 
@@ -417,7 +417,7 @@ sync_app_env
 
 export APP_ENV="production"
 export TZ="$TIMEZONE"
-export TRUSTED_PROXIES="**"
+export TRUSTED_PROXIES="172.30.32.2,127.0.0.1,::1"
 export LOG_CHANNEL="stack"
 export SITE_OWNER="$SITE_OWNER"
 export DB_CONNECTION
@@ -514,9 +514,23 @@ $publicReal = realpath($publicPath) ?: $publicPath;
 $originalRequest = $_SERVER['REQUEST_URI'] ?? '/';
 $rawUri = parse_url($originalRequest, PHP_URL_PATH) ?? '/';
 $uri = urldecode($rawUri);
-$ingressHeader = $_SERVER['HTTP_X_INGRESS_PATH'] ?? '';
-$upstreamScheme = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? (($_SERVER['HTTPS'] ?? 'off') !== 'off' ? 'https' : 'http');
-$upstreamHost = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';
+$isTrustedProxy = in_array($remoteAddr, ['172.30.32.2', '127.0.0.1', '::1'], true);
+
+$rawIngress = $isTrustedProxy ? ($_SERVER['HTTP_X_INGRESS_PATH'] ?? '') : '';
+$ingressHeader = ($rawIngress !== '' && preg_match('#^/[A-Za-z0-9._/-]*$#', $rawIngress) === 1 && strpos($rawIngress, '..') === false)
+    ? $rawIngress
+    : '';
+
+$rawScheme = $isTrustedProxy && !empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
+    ? strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0]))
+    : (($_SERVER['HTTPS'] ?? 'off') !== 'off' ? 'https' : 'http');
+$upstreamScheme = in_array($rawScheme, ['http', 'https'], true) ? $rawScheme : 'http';
+
+$rawHost = $isTrustedProxy && !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
+    ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0])
+    : ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$upstreamHost = preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $rawHost) === 1 ? $rawHost : 'localhost';
 
 if ($ingressHeader !== '' && strpos($uri, $ingressHeader) === 0) {
     $stripped = substr($uri, strlen($ingressHeader));
@@ -551,14 +565,15 @@ if ($ingressHeader !== '') {
 }
 
 header_register_callback(function () use ($upstreamScheme, $upstreamHost, $ingressHeader) {
-    $allowedOrigin = $upstreamScheme . '://' . $upstreamHost;
-    header_remove('X-Frame-Options');
-    header('X-Frame-Options: ALLOWALL');
-    $csp = "frame-ancestors 'self' $allowedOrigin";
     header_remove('Content-Security-Policy');
-    header('Content-Security-Policy: ' . $csp);
     if ($ingressHeader !== '') {
+        $allowedOrigin = $upstreamScheme . '://' . $upstreamHost;
+        header_remove('X-Frame-Options');
+        header("Content-Security-Policy: frame-ancestors 'self' $allowedOrigin");
         ha_ingress_redirects(rtrim($allowedOrigin . rtrim($ingressHeader, '/'), '/'), rtrim($ingressHeader, '/'));
+    } else {
+        header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: frame-ancestors 'self'");
     }
 });
 
@@ -573,13 +588,36 @@ else
   log_debug "Router script already present at '$ROUTER_FILE'."
 fi
 
-if [ -n "$ROUTER_FILE" ]; then
-  php -S 0.0.0.0:"$PORT" -t "$APP_DIR/public" "$ROUTER_FILE" >/var/log/php-server.log 2>&1 &
+# Lock down secrets and transfer ownership before dropping privileges to www-data.
+touch /var/log/php-server.log
+chown -R www-data:www-data "$HA_DATA_DIR" "$APP_DIR/bootstrap/cache" /var/log/php-server.log
+chmod 600 "$ENV_FILE"
+if [ -f "$APP_ENV_FILE" ] && [ ! -L "$APP_ENV_FILE" ]; then
+  chown www-data:www-data "$APP_ENV_FILE"
+  chmod 600 "$APP_ENV_FILE"
+fi
+if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+  chmod 640 "$LOG_FILE" 2>/dev/null || :
+fi
+
+export PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
+if command -v setpriv >/dev/null 2>&1; then
+  if [ -n "$ROUTER_FILE" ]; then
+    setpriv --reuid=www-data --regid=www-data --init-groups -- \
+      php -S 0.0.0.0:"$PORT" -t "$APP_DIR/public" "$ROUTER_FILE" >/var/log/php-server.log 2>&1 &
+  else
+    setpriv --reuid=www-data --regid=www-data --init-groups -- \
+      php -S 0.0.0.0:"$PORT" -t "$APP_DIR/public" >/var/log/php-server.log 2>&1 &
+  fi
 else
-  php -S 0.0.0.0:"$PORT" -t "$APP_DIR/public" >/var/log/php-server.log 2>&1 &
+  if [ -n "$ROUTER_FILE" ]; then
+    su -p -s /bin/sh www-data -c 'exec php -S "0.0.0.0:$1" -t "$2/public" "$3"' -- _ "$PORT" "$APP_DIR" "$ROUTER_FILE" >/var/log/php-server.log 2>&1 &
+  else
+    su -p -s /bin/sh www-data -c 'exec php -S "0.0.0.0:$1" -t "$2/public"' -- _ "$PORT" "$APP_DIR" >/var/log/php-server.log 2>&1 &
+  fi
 fi
 PHP_SERVER_PID=$!
-log_info "PHP built-in server started with PID $PHP_SERVER_PID (logs: /var/log/php-server.log)"
+log_info "PHP built-in server started as www-data with PID $PHP_SERVER_PID (workers: $PHP_CLI_SERVER_WORKERS, logs: /var/log/php-server.log)"
 
 wait_for_http() {
   log_info "Waiting for HTTP healthcheck at http://127.0.0.1:$PORT/healthcheck.html (max 90s)"

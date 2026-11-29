@@ -22,7 +22,7 @@ The add-on packages Firefly III 6.7.14 and supports amd64 and aarch64 hosts.
 
 1. In Home Assistant, navigate to **Settings → Add-ons → Add-on Store**.
 2. Click the overflow menu (⋮) and choose **Repositories**, then add:
-   - `https://github.com/bryan292/firefly-iii-ha`
+   - `https://github.com/4lolo/firefly-iii-ha`
 3. After the store refreshes, locate **Firefly III** under the repository you just added and click **Install**.
 4. Configure the add-on options as needed (see below), then click **Start**.
 5. Use **OPEN** to launch Firefly III through Supervisor ingress.
@@ -58,7 +58,7 @@ All configuration is stored in `/data/options.json` by Home Assistant. The add-o
 - For best reliability, ensure the MariaDB/MySQL server is running before starting the add-on.
 - Persistent storage (including uploads, sessions and OAuth keys) lives in `/data/firefly/storage`, selected through `LARAVEL_STORAGE_PATH`. Existing keys are reused on restart.
 - SQLite uses `/data/firefly/database.sqlite`, which is preserved across restarts and upgrades. Changing `db_connection` selects a different database; it does not migrate existing data.
-- The add-on now exposes Firefly III on `http://<home-assistant-host>:8080`, so importers or API clients can talk to Firefly directly instead of going through ingress (which blocks POST/PUT calls).
+- Direct port `8080` is disabled by default (Ingress-only). If importers or API clients need direct access on `http://<home-assistant-host>:8080`, publish port `8080` under the add-on's **Network** tab.
 - To rotate credentials, stop the add-on, update the options, then start it again.
 - The health check is served from `/public/healthcheck.html`, enabling Home Assistant's watchdog.
 
@@ -66,7 +66,7 @@ All configuration is stored in `/data/options.json` by Home Assistant. The add-o
 - Releases are produced by a GitHub Actions workflow that monitors pushes to `master` or manual workflow dispatches.
   - The workflow reads the version in `config.yaml`, updates the changelog, tags the repository, and publishes a GitHub release with generated notes.
 - When hosting this add-on repository, point the add-on store entry to the latest GitHub release archive.
-  - Example: `https://github.com/bryan292/firefly-iii-ha/releases/latest/download/firefly-iii-ha.zip`
+  - Example: `https://github.com/4lolo/firefly-iii-ha/releases/latest/download/firefly-iii-ha.zip`
 
 ## Troubleshooting
 - If **OPEN** is disabled, verify the add-on is running and review the Supervisor logs.

@@ -1,0 +1,114 @@
+name: Security
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, reopened, synchronize]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-and-pinning:
+    name: Workflow Security & Dependency Pinning
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Dockerfile, Actions, and runner pinning
+        run: |
+          set -euo pipefail
+          failed=0
+
+          while IFS= read -r line; do
+            case "$line" in
+              *"@sha256:"*) ;;
+              *)
+                echo "::error file=Dockerfile::Unpinned base image (missing @sha256 digest): $line"
+                failed=1
+                ;;
+            esac
+          done < <(grep -E '^[[:space:]]*FROM[[:space:]]+' Dockerfile)
+
+          for wf in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -f "$wf" ] || continue
+            while IFS= read -r line; do
+              ref="${line#*uses:}"
+              ref="${ref%%#*}"
+              ref="$(printf '%s' "$ref" | xargs)"
+              case "$ref" in
+                ./*) continue ;;
+              esac
+              if ! printf '%s\n' "$ref" | grep -Eq '@[0-9a-f]{40}$'; then
+                echo "::error file=$wf::Action not pinned to a 40-char commit SHA: $ref"
+                failed=1
+              fi
+            done < <(grep -E '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*' "$wf" || true)
+
+            if grep -Eq '^[[:space:]]*runs-on:[[:space:]]*.*-latest' "$wf"; then
+              echo "::error file=$wf::Workflow uses floating *-latest runner"
+              failed=1
+            fi
+          done
+
+          exit "$failed"
+
+      - name: Audit GitHub Actions workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
+        with:
+          version: v1.33.1
+          advanced-security: false
+          annotations: true
+
+  repo-scan:
+    name: Secrets & Misconfiguration Scan
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan repository for secrets and misconfigurations (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.70.0
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          trivyignores: .trivyignore.yaml
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          hide-progress: true
+
+  container-scan:
+    name: Container Vulnerability Scan
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build add-on image
+        run: docker build -t firefly-ha:security-scan .
+
+      - name: Scan built container image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.70.0
+          scan-type: image
+          image-ref: firefly-ha:security-scan
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          hide-progress: true

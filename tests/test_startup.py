@@ -219,6 +219,30 @@ if (isset($_GET['redirect'])) {
         self.assertEqual(config['mail']['mailers']['smtp']['scheme'], 'smtp')
         self.assertFalse(Path(self.data.name, 'firefly/database.sqlite').exists())
 
+    def test_security_hardening(self):
+        self.start()
+        # Web server must run unprivileged as www-data, not root.
+        self.php('file_put_contents("public/ha-whoami.php", '
+                 + json.dumps('<?php echo trim((string) shell_exec("id -un"));') + ');')
+        web_user = docker('exec', self.name, 'curl', '-fsS',
+                          'http://127.0.0.1:8080/ha-whoami.php').strip()
+        self.assertEqual(web_user, 'www-data')
+        # .env must not be world-readable.
+        env_mode = docker('exec', self.name, 'stat', '-c', '%a', '/data/firefly/.env').strip()
+        self.assertEqual(env_mode, '600')
+        # Direct access must not emit X-Frame-Options: ALLOWALL and must sanitize CSP headers.
+        direct_headers = docker('exec', self.name, 'curl', '-sS', '-I',
+                                'http://127.0.0.1:8080/register')
+        self.assertNotIn('ALLOWALL', direct_headers)
+        self.assertIn('X-Frame-Options: SAMEORIGIN', direct_headers)
+        malicious_headers = docker('exec', self.name, 'curl', '-sS', '-I',
+                                   '-H', 'X-Ingress-Path: /api/hassio_ingress/test',
+                                   '-H', "X-Forwarded-Host: evil.example; script-src 'unsafe-inline'",
+                                   'http://127.0.0.1:8080/register')
+        self.assertNotIn('evil.example', malicious_headers)
+        self.assertNotIn('ALLOWALL', malicious_headers)
+        self.assertIn("Content-Security-Policy: frame-ancestors 'self' http://localhost", malicious_headers)
+
 
 if __name__ == '__main__':
     unittest.main()

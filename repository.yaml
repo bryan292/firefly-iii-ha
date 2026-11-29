@@ -1,7 +1,7 @@
 name: Firefly III Add-on
-url: https://github.com/bryan292/firefly-iii-ha
-maintainer: bryan292@outlook.com
+url: https://github.com/4lolo/firefly-iii-ha
+maintainer: 4lolo
 resources:
-  issue_tracker: https://github.com/bryan292/firefly-iii-ha/issues
-  source: https://github.com/bryan292/firefly-iii-ha
-  documentation: https://github.com/bryan292/firefly-iii-ha#readme
+  issue_tracker: https://github.com/4lolo/firefly-iii-ha/issues
+  source: https://github.com/4lolo/firefly-iii-ha
+  documentation: https://github.com/4lolo/firefly-iii-ha#readme

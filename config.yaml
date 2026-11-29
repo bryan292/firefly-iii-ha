@@ -2,8 +2,8 @@ name: "Firefly III"
 slug: "firefly-iii"
 version: "0.0.8"
 description: "Firefly III personal finance manager as a Home Assistant add-on with Ingress."
-url: "https://github.com/bryan292/firefly-iii-ha"
-documentation: "https://github.com/bryan292/firefly-iii-ha#readme"
+url: "https://github.com/4lolo/firefly-iii-ha"
+documentation: "https://github.com/4lolo/firefly-iii-ha#readme"
 icon: "icon.png"
 logo: "icon.png"
 arch:
@@ -21,7 +21,9 @@ init: false
 map:
   - data:rw
 ports:
-  8080/tcp: 8080
+  8080/tcp: null
+ports_description:
+  8080/tcp: Direct Web UI & API port (optional; not required for Ingress)
 watchdog: "tcp://[HOST]:[PORT:8080]"
 options:
   db_connection: "sqlite"

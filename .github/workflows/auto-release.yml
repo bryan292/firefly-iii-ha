@@ -6,6 +6,8 @@ on:
       - master
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   release:
     if: github.actor != 'github-actions[bot]'
@@ -17,6 +19,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Determine next version
         id: version
@@ -93,12 +96,15 @@ jobs:
           git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"$branch"
 
       - name: Fetch tags
-        run: git fetch origin --tags --force
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git fetch "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --tags --force
 
       - name: Ensure release tag
         id: tag_step
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           tag="v${VERSION}"
@@ -106,7 +112,7 @@ jobs:
             echo "Tag $tag already exists."
           else
             git tag -a "$tag" -m "Firefly III Add-on ${VERSION}"
-            git push origin "$tag"
+            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$tag"
           fi
 
       - name: Create or update GitHub release

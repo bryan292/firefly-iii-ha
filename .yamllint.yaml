@@ -9,3 +9,4 @@ rules:
     ignore: |
       .github/workflows/auto-release.yml
       .github/workflows/lint.yml
+      .github/workflows/security.yml

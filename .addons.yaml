@@ -2,6 +2,6 @@
 channel: stable
 addons:
   firefly-iii:
-    repository: bryan292/firefly-iii-ha
+    repository: 4lolo/firefly-iii-ha
     target: firefly-iii
-    image: ghcr.io/home-assistant/{arch}-addon-firefly-iii
+    image: ghcr.io/4lolo/{arch}-addon-firefly-iii
