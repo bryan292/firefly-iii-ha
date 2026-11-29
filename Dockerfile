@@ -1,4 +1,4 @@
-FROM fireflyiii/core:version-6.7.9
+FROM fireflyiii/core:version-6.7.14@sha256:5a79af224db59312f5b67e7e2016598164181341d42aec57acd35fafbca0aaf2
 
 # Add bootstrap script with executable bit at copy-time (no chmod RUN needed)
 COPY --chmod=0755 run.sh /usr/local/bin/ha-run.sh

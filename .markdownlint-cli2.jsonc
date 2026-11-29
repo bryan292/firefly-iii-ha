@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/DavidAnson/markdownlint-cli2/main/schema/markdownlint-cli2-config-schema.json",
+  "$schema": "https://raw.githubusercontent.com/DavidAnson/markdownlint-cli2/d4df4cec471ce155946474590d7b95920f623ccb/schema/markdownlint-cli2-config-schema.json",
   "config": {
     "MD013": {
       "line_length": 250,

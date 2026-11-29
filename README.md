@@ -18,7 +18,7 @@ Learn more about the upstream project:
 - Ships with bundled icon/graphics for a polished appearance in the add-on store.
 
 ## Installation
-The add-on packages Firefly III 6.7.9 and supports amd64 and aarch64 hosts.
+The add-on packages Firefly III 6.7.14 and supports amd64 and aarch64 hosts.
 
 1. In Home Assistant, navigate to **Settings → Add-ons → Add-on Store**.
 2. Click the overflow menu (⋮) and choose **Repositories**, then add:
