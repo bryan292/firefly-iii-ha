@@ -235,7 +235,7 @@ if (isset($_GET['redirect'])) {
                                 'http://127.0.0.1:8080/register')
         self.assertNotIn('ALLOWALL', direct_headers)
         self.assertIn('X-Frame-Options: SAMEORIGIN', direct_headers)
-        malicious_headers = docker('exec', self.name, 'curl', '-fsS', '-D', '-', '-o', '/dev/null',
+        malicious_headers = docker('exec', self.name, 'curl', '-sS', '-D', '-', '-o', '/dev/null',
                                    '-H', 'X-Ingress-Path: /api/hassio_ingress/test',
                                    '-H', "X-Forwarded-Host: evil.example; script-src 'unsafe-inline'",
                                    'http://127.0.0.1:8080/register')

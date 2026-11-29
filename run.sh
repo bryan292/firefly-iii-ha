@@ -530,7 +530,12 @@ $upstreamScheme = in_array($rawScheme, ['http', 'https'], true) ? $rawScheme : '
 $rawHost = $isTrustedProxy && !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
     ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0])
     : ($_SERVER['HTTP_HOST'] ?? 'localhost');
-$upstreamHost = preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $rawHost) === 1 ? $rawHost : 'localhost';
+if (preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $rawHost) === 1) {
+    $upstreamHost = $rawHost;
+} else {
+    $upstreamHost = 'localhost';
+    unset($_SERVER['HTTP_X_FORWARDED_HOST']);
+}
 
 if ($ingressHeader !== '' && strpos($uri, $ingressHeader) === 0) {
     $stripped = substr($uri, strlen($ingressHeader));

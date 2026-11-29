@@ -7,6 +7,6 @@ rules:
     allow-non-breakable-words: true
   truthy:
     ignore: |
-      .github/workflows/auto-release.yml
       .github/workflows/lint.yml
+      .github/workflows/release.yml
       .github/workflows/security.yml

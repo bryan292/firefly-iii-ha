@@ -63,8 +63,9 @@ All configuration is stored in `/data/options.json` by Home Assistant. The add-o
 - The health check is served from `/public/healthcheck.html`, enabling Home Assistant's watchdog.
 
 ## Releases
-- Releases are produced by a GitHub Actions workflow that monitors pushes to `master` or manual workflow dispatches.
-  - The workflow reads the version in `config.yaml`, updates the changelog, tags the repository, and publishes a GitHub release with generated notes.
+- Releases are triggered manually when a version tag matching `vX.Y.Z` is pushed (or created alongside a GitHub Release).
+  - Update `version` in `config.yaml` and `CHANGELOG.md` first, then push tag `vX.Y.Z` (or create the release in GitHub).
+  - The workflow verifies `config.yaml` matches the tag and publishes `firefly-iii-ha.zip` to the GitHub Release.
 - When hosting this add-on repository, point the add-on store entry to the latest GitHub release archive.
   - Example: `https://github.com/4lolo/firefly-iii-ha/releases/latest/download/firefly-iii-ha.zip`
 

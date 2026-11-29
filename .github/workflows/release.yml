@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify config.yaml version matches tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          expected="${TAG#v}"
+          actual=$(grep '^version:' config.yaml | sed -E 's/version:[[:space:]]*"?([^"]+)"?/\1/')
+          if [ "$actual" != "$expected" ]; then
+            echo "::error file=config.yaml::config.yaml version ($actual) does not match tag ($TAG)"
+            exit 1
+          fi
+
+      - name: Build release archive
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git archive --format=zip --output=firefly-iii-ha.zip "$TAG"
+
+      - name: Create or update GitHub release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" firefly-iii-ha.zip --clobber
+          else
+            gh release create "$TAG" firefly-iii-ha.zip \
+              --title "Firefly III Add-on ${TAG}" \
+              --generate-notes
+          fi
